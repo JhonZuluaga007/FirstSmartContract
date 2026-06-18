@@ -50,14 +50,14 @@ describe("CrowdFundingOZ", function () {
       expect(await crowdFunding.getProjectsCount()).to.equal(1n);
     });
 
-    it("reverts if fundraising goal is 0", async function () {
+    it("reverts with GoalMustBeGreaterThanZero if goal is 0", async function () {
       const { crowdFunding, author } = await loadFixture(deployCrowdFundingFixture);
       await expect(
         crowdFunding.connect(author).createProject("p", "n", "d", 0)
-      ).to.be.revertedWith("Fundraising goal must be greater than 0");
+      ).to.be.revertedWithCustomError(crowdFunding, "GoalMustBeGreaterThanZero");
     });
 
-    it("reverts when contract is paused (OZ v5 EnforcedPause)", async function () {
+    it("reverts with EnforcedPause when contract is paused", async function () {
       const { crowdFunding, owner, author } = await loadFixture(deployCrowdFundingFixture);
       await crowdFunding.connect(owner).pause();
       await expect(
@@ -104,37 +104,37 @@ describe("CrowdFundingOZ", function () {
       expect(contribs[0].value).to.equal(amount);
     });
 
-    it("reverts if author tries to fund their own project", async function () {
+    it("reverts with AuthorCannotFundOwnProject", async function () {
       const { crowdFunding, author } = await loadFixture(deployWithProjectFixture);
       await expect(
         crowdFunding
           .connect(author)
           .fundProject(0, { value: ethers.parseEther("0.1") })
-      ).to.be.revertedWith("As author you can not fund your own project");
+      ).to.be.revertedWithCustomError(crowdFunding, "AuthorCannotFundOwnProject");
     });
 
-    it("reverts if fund value is 0", async function () {
+    it("reverts with FundValueMustBeGreaterThanZero if value is 0", async function () {
       const { crowdFunding, contributor } = await loadFixture(
         deployWithProjectFixture
       );
       await expect(
         crowdFunding.connect(contributor).fundProject(0, { value: 0 })
-      ).to.be.revertedWith("Fund value must be greater than 0");
+      ).to.be.revertedWithCustomError(crowdFunding, "FundValueMustBeGreaterThanZero");
     });
 
-    it("reverts if project is closed", async function () {
+    it("reverts with ProjectNotReceivingFunds when project is closed", async function () {
       const { crowdFunding, author, contributor } = await loadFixture(
         deployWithProjectFixture
       );
-      await crowdFunding.connect(author).changeProjectState(1, 0); // Closed = 1
+      await crowdFunding.connect(author).changeProjectState(1, 0);
       await expect(
         crowdFunding
           .connect(contributor)
           .fundProject(0, { value: ethers.parseEther("0.1") })
-      ).to.be.revertedWith("The project can not receive funds");
+      ).to.be.revertedWithCustomError(crowdFunding, "ProjectNotReceivingFunds");
     });
 
-    it("reverts when contract is paused (OZ v5 EnforcedPause)", async function () {
+    it("reverts with EnforcedPause when contract is paused", async function () {
       const { crowdFunding, owner, contributor } = await loadFixture(
         deployWithProjectFixture
       );
@@ -157,21 +157,21 @@ describe("CrowdFundingOZ", function () {
         .withArgs("proj-1", 1);
 
       const project = await crowdFunding.projects(0);
-      expect(project.state).to.equal(1n); // Closed
+      expect(project.state).to.equal(1n);
     });
 
-    it("reverts if non-author tries to change state", async function () {
+    it("reverts with CallerIsNotProjectAuthor", async function () {
       const { crowdFunding, other } = await loadFixture(deployWithProjectFixture);
       await expect(
         crowdFunding.connect(other).changeProjectState(1, 0)
-      ).to.be.revertedWith("You need to be the project author");
+      ).to.be.revertedWithCustomError(crowdFunding, "CallerIsNotProjectAuthor");
     });
 
-    it("reverts if new state is the same as current", async function () {
+    it("reverts with StateAlreadyCurrent if state unchanged", async function () {
       const { crowdFunding, author } = await loadFixture(deployWithProjectFixture);
       await expect(
         crowdFunding.connect(author).changeProjectState(0, 0)
-      ).to.be.revertedWith("New state must be different");
+      ).to.be.revertedWithCustomError(crowdFunding, "StateAlreadyCurrent");
     });
   });
 
@@ -187,7 +187,7 @@ describe("CrowdFundingOZ", function () {
       expect(await crowdFunding.paused()).to.equal(false);
     });
 
-    it("non-owner cannot pause (OZ v5 OwnableUnauthorizedAccount)", async function () {
+    it("non-owner cannot pause", async function () {
       const { crowdFunding, other } = await loadFixture(deployCrowdFundingFixture);
       await expect(
         crowdFunding.connect(other).pause()
@@ -206,7 +206,7 @@ describe("CrowdFundingOZ", function () {
       expect(await crowdFunding.owner()).to.equal(other.address);
     });
 
-    it("non-owner cannot transfer ownership (OZ v5 OwnableUnauthorizedAccount)", async function () {
+    it("non-owner cannot transfer ownership", async function () {
       const { crowdFunding, contributor, other } = await loadFixture(
         deployCrowdFundingFixture
       );

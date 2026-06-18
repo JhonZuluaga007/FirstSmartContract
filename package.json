@@ -1,20 +1,30 @@
 {
   "name": "first-smart-contract",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Production-ready CrowdFunding smart contract with OpenZeppelin v5 standards",
   "scripts": {
-    "test": "npx hardhat test",
-    "test:oz": "npx hardhat test test/CrowdFundingOZ.js",
-    "compile": "npx hardhat compile",
-    "deploy": "npx hardhat run scripts/deployCrowdFundingOZ.js --network localhost",
-    "node": "npx hardhat node"
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "test:oz": "hardhat test test/CrowdFundingOZ.js",
+    "deploy:local": "hardhat run scripts/deployCrowdFundingOZ.ts --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deployCrowdFundingOZ.ts --network sepolia",
+    "node": "hardhat node",
+    "lint:sol": "solhint 'contracts/**/*.sol'",
+    "format:sol": "prettier --write 'contracts/**/*.sol'",
+    "format:ts": "prettier --write '**/*.ts'",
+    "typecheck": "tsc --noEmit"
   },
   "author": "",
   "license": "ISC",
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^3.0.0",
-    "hardhat": "^2.28.6"
+    "dotenv": "^17.4.2",
+    "hardhat": "^2.28.6",
+    "prettier": "^3.8.4",
+    "prettier-plugin-solidity": "^2.3.1",
+    "solhint": "^6.2.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3"
   },
   "dependencies": {
     "@openzeppelin/contracts": "^5.6.1"
