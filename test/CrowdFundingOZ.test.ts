@@ -1,22 +1,24 @@
-const { loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
-const { expect } = require("chai");
-const { ethers } = require("hardhat");
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
+import { expect } from "chai";
+import { ethers } from "hardhat";
+import { CrowdFundingOZ__factory } from "../typechain-types";
+import type { CrowdFundingOZ } from "../typechain-types";
+import type { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
 describe("CrowdFundingOZ", function () {
   async function deployCrowdFundingFixture() {
-    const [owner, author, contributor, other] = await ethers.getSigners();
-    const CrowdFundingOZ = await ethers.getContractFactory("CrowdFundingOZ");
-    const crowdFunding = await CrowdFundingOZ.deploy();
+    const [owner, author, contributor, other]: HardhatEthersSigner[] =
+      await ethers.getSigners();
+    const crowdFunding: CrowdFundingOZ = await new CrowdFundingOZ__factory(owner).deploy();
     return { crowdFunding, owner, author, contributor, other };
   }
 
   async function deployWithProjectFixture() {
-    const { crowdFunding, owner, author, contributor, other } =
-      await deployCrowdFundingFixture();
-    await crowdFunding
-      .connect(author)
+    const base = await deployCrowdFundingFixture();
+    await base.crowdFunding
+      .connect(base.author)
       .createProject("proj-1", "My Project", "A test project", ethers.parseEther("1"));
-    return { crowdFunding, owner, author, contributor, other };
+    return base;
   }
 
   // ─── Deploy ───────────────────────────────────────────────────────────────
@@ -40,9 +42,7 @@ describe("CrowdFundingOZ", function () {
       const { crowdFunding, author } = await loadFixture(deployCrowdFundingFixture);
       const goal = ethers.parseEther("1");
       await expect(
-        crowdFunding
-          .connect(author)
-          .createProject("proj-1", "My Project", "Description", goal)
+        crowdFunding.connect(author).createProject("proj-1", "My Project", "Description", goal)
       )
         .to.emit(crowdFunding, "ProjectCreated")
         .withArgs("proj-1", "My Project", "Description", goal);
@@ -61,9 +61,7 @@ describe("CrowdFundingOZ", function () {
       const { crowdFunding, owner, author } = await loadFixture(deployCrowdFundingFixture);
       await crowdFunding.connect(owner).pause();
       await expect(
-        crowdFunding
-          .connect(author)
-          .createProject("p", "n", "d", ethers.parseEther("1"))
+        crowdFunding.connect(author).createProject("p", "n", "d", ethers.parseEther("1"))
       ).to.be.revertedWithCustomError(crowdFunding, "EnforcedPause");
     });
   });
@@ -72,15 +70,11 @@ describe("CrowdFundingOZ", function () {
 
   describe("fundProject", function () {
     it("funds a project, updates state, emits event, and transfers ETH to author", async function () {
-      const { crowdFunding, author, contributor } = await loadFixture(
-        deployWithProjectFixture
-      );
+      const { crowdFunding, author, contributor } = await loadFixture(deployWithProjectFixture);
       const amount = ethers.parseEther("0.5");
       const authorBalanceBefore = await ethers.provider.getBalance(author.address);
 
-      await expect(
-        crowdFunding.connect(contributor).fundProject(0, { value: amount })
-      )
+      await expect(crowdFunding.connect(contributor).fundProject(0, { value: amount }))
         .to.emit(crowdFunding, "ProjectFunded")
         .withArgs("proj-1", amount);
 
@@ -92,9 +86,7 @@ describe("CrowdFundingOZ", function () {
     });
 
     it("records contribution in mapping", async function () {
-      const { crowdFunding, contributor } = await loadFixture(
-        deployWithProjectFixture
-      );
+      const { crowdFunding, contributor } = await loadFixture(deployWithProjectFixture);
       const amount = ethers.parseEther("0.1");
       await crowdFunding.connect(contributor).fundProject(0, { value: amount });
 
@@ -107,42 +99,30 @@ describe("CrowdFundingOZ", function () {
     it("reverts with AuthorCannotFundOwnProject", async function () {
       const { crowdFunding, author } = await loadFixture(deployWithProjectFixture);
       await expect(
-        crowdFunding
-          .connect(author)
-          .fundProject(0, { value: ethers.parseEther("0.1") })
+        crowdFunding.connect(author).fundProject(0, { value: ethers.parseEther("0.1") })
       ).to.be.revertedWithCustomError(crowdFunding, "AuthorCannotFundOwnProject");
     });
 
     it("reverts with FundValueMustBeGreaterThanZero if value is 0", async function () {
-      const { crowdFunding, contributor } = await loadFixture(
-        deployWithProjectFixture
-      );
+      const { crowdFunding, contributor } = await loadFixture(deployWithProjectFixture);
       await expect(
         crowdFunding.connect(contributor).fundProject(0, { value: 0 })
       ).to.be.revertedWithCustomError(crowdFunding, "FundValueMustBeGreaterThanZero");
     });
 
     it("reverts with ProjectNotReceivingFunds when project is closed", async function () {
-      const { crowdFunding, author, contributor } = await loadFixture(
-        deployWithProjectFixture
-      );
+      const { crowdFunding, author, contributor } = await loadFixture(deployWithProjectFixture);
       await crowdFunding.connect(author).changeProjectState(1, 0);
       await expect(
-        crowdFunding
-          .connect(contributor)
-          .fundProject(0, { value: ethers.parseEther("0.1") })
+        crowdFunding.connect(contributor).fundProject(0, { value: ethers.parseEther("0.1") })
       ).to.be.revertedWithCustomError(crowdFunding, "ProjectNotReceivingFunds");
     });
 
     it("reverts with EnforcedPause when contract is paused", async function () {
-      const { crowdFunding, owner, contributor } = await loadFixture(
-        deployWithProjectFixture
-      );
+      const { crowdFunding, owner, contributor } = await loadFixture(deployWithProjectFixture);
       await crowdFunding.connect(owner).pause();
       await expect(
-        crowdFunding
-          .connect(contributor)
-          .fundProject(0, { value: ethers.parseEther("0.1") })
+        crowdFunding.connect(contributor).fundProject(0, { value: ethers.parseEther("0.1") })
       ).to.be.revertedWithCustomError(crowdFunding, "EnforcedPause");
     });
   });
@@ -175,14 +155,13 @@ describe("CrowdFundingOZ", function () {
     });
   });
 
-  // ─── Pausable (OpenZeppelin v5) ───────────────────────────────────────────
+  // ─── Pausable ─────────────────────────────────────────────────────────────
 
   describe("Pausable (OZ v5)", function () {
     it("owner can pause and unpause", async function () {
       const { crowdFunding, owner } = await loadFixture(deployCrowdFundingFixture);
       await crowdFunding.connect(owner).pause();
       expect(await crowdFunding.paused()).to.equal(true);
-
       await crowdFunding.connect(owner).unpause();
       expect(await crowdFunding.paused()).to.equal(false);
     });
@@ -195,21 +174,17 @@ describe("CrowdFundingOZ", function () {
     });
   });
 
-  // ─── Ownable (OpenZeppelin v5) ────────────────────────────────────────────
+  // ─── Ownable ──────────────────────────────────────────────────────────────
 
   describe("Ownable (OZ v5)", function () {
     it("allows owner to transfer ownership", async function () {
-      const { crowdFunding, owner, other } = await loadFixture(
-        deployCrowdFundingFixture
-      );
+      const { crowdFunding, owner, other } = await loadFixture(deployCrowdFundingFixture);
       await crowdFunding.connect(owner).transferOwnership(other.address);
       expect(await crowdFunding.owner()).to.equal(other.address);
     });
 
     it("non-owner cannot transfer ownership", async function () {
-      const { crowdFunding, contributor, other } = await loadFixture(
-        deployCrowdFundingFixture
-      );
+      const { crowdFunding, contributor, other } = await loadFixture(deployCrowdFundingFixture);
       await expect(
         crowdFunding.connect(contributor).transferOwnership(other.address)
       ).to.be.revertedWithCustomError(crowdFunding, "OwnableUnauthorizedAccount");
