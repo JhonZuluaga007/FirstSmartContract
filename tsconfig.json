@@ -11,6 +11,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["./scripts", "./test/functional", "hardhat.config.ts"],
+  "include": ["./scripts", "./test", "hardhat.config.ts"],
   "exclude": ["node_modules", "dist", "artifacts", "cache", "typechain-types"]
 }
